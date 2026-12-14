@@ -1,5 +1,13 @@
 # Agent Setup Contract (`GemBridge`)
 
+## Contributor verification: Go read-only preview
+
+For Go development or review, run `bash scripts/check-go.sh` from the repository root. This is a check, **not an installation**. Use Bash (Git Bash on Windows) and the Go toolchain in [`.go-version`](.go-version). The tests create disposable workspaces; do not point them at personal repositories, read gateway credentials, launch a tunnel, or run the setup steps below. No Python or cloud account is needed.
+
+Report the command, exit status, and any failed or skipped checks. Run `bash scripts/check-go.sh --race` to match the Linux race check if a C compiler is available. See [Go verification](docs/go-readonly.md#verify-a-checkout) for dependencies and focused reruns. Keep the existing Python gateway checks separate.
+
+## Installation and configuration
+
 If a user asked you (Antigravity, Claude Code, Codex, Cursor, or another coding agent) to install or configure `GemBridge` on their machine, follow these rules strictly.
 
 ## 1. STOP and Ask Which Folder & Profile FIRST (Mandatory)

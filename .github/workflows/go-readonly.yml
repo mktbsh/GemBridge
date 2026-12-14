@@ -1,0 +1,36 @@
+name: Go read-only MCP
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: go.sum
+      - name: Check Go preview
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            bash scripts/check-go.sh --race
+          else
+            bash scripts/check-go.sh
+          fi
