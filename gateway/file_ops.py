@@ -960,21 +960,22 @@ def _atomic_write_bytes(resolved: Path, out_bytes: bytes) -> None:
     orig_mode: int | None = None
     if os.name != "nt":
         try:
-            if resolved.exists() and not resolved.is_symlink():
-                orig_mode = stat.S_IMODE(resolved.stat().st_mode)
-        except OSError:
-            orig_mode = None
+            existing_mode = resolved.lstat().st_mode
+            if stat.S_ISREG(existing_mode):
+                orig_mode = stat.S_IMODE(existing_mode) & 0o777
+        except FileNotFoundError:
+            pass
     tmp = resolved.with_name(f".{resolved.name}.tmp.{secrets.token_hex(6)}")
+    # Only clean up files we created, and keep incomplete content private.
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0)
+    fd = os.open(tmp, flags, 0o600)
     try:
-        with tmp.open("wb") as fh:
+        with os.fdopen(fd, "wb") as fh:
             fh.write(out_bytes)
             fh.flush()
+            if orig_mode is not None:
+                os.fchmod(fh.fileno(), orig_mode)
             os.fsync(fh.fileno())
-        if orig_mode is not None:
-            try:
-                os.chmod(tmp, orig_mode)
-            except OSError:
-                pass
         os.replace(tmp, resolved)
     except Exception:
         try:

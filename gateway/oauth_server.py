@@ -354,11 +354,15 @@ def _auto_grant_alias(client_name: str, family_or_client_id: str) -> str:
 def _validate_redirect_uri(uri: str) -> bool:
     if not isinstance(uri, str):
         return False
-    s = uri.strip()
-    if not s or len(s) > 512 or any(ord(ch) < 32 or ord(ch) == 127 or ch in (" ", "\\") for ch in s):
+    # Validate the original URI; registration and authorization use exact strings.
+    if not uri or len(uri) > 512 or "#" in uri:
         return False
-    parsed = urlparse(s)
-    if parsed.fragment:
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 or ch == "\\" for ch in uri):
+        return False
+    try:
+        parsed = urlparse(uri)
+        _ = parsed.port  # Port parsing is lazy in urllib.parse.
+    except ValueError:
         return False
     if parsed.username is not None or parsed.password is not None or "@" in (parsed.netloc or ""):
         return False
@@ -366,16 +370,8 @@ def _validate_redirect_uri(uri: str) -> bool:
     if not scheme or scheme in _FORBIDDEN_REDIRECT_SCHEMES or not _SAFE_SCHEME_RE.match(scheme):
         return False
     if scheme == "https":
-        try:
-            _ = parsed.port
-        except ValueError:
-            return False
         return bool(parsed.hostname)
     if scheme == "http":
-        try:
-            _ = parsed.port
-        except ValueError:
-            return False
         host = (parsed.hostname or "").lower()
         return host in ("localhost", "127.0.0.1", "::1")
     # Native app custom schemes (e.g., vscode://, cursor://)
@@ -1066,7 +1062,7 @@ class OAuthStore:
         redirect_uri: str,
         code_verifier: str,
     ) -> dict[str, Any] | None:
-        if not code or not code_verifier or not (43 <= len(code_verifier) <= 128):
+        if not code or not code_verifier or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", code_verifier):
             return None
         try:
             computed = _pkce_s256(code_verifier)
@@ -2535,12 +2531,12 @@ def build_oauth_routes(
         for u in uris:
             if not _validate_redirect_uri(u):
                 return _no_store_json(
-                    {"error": "invalid_redirect_uri", "error_description": f"Disallowed redirect_uri: {str(u)[:80]}"},
+                    {"error": "invalid_redirect_uri", "error_description": "Disallowed redirect_uri."},
                     status_code=400,
                     request=request,
                     allow_methods="POST, OPTIONS",
                 )
-            clean_uris.append(u.strip())
+            clean_uris.append(u)
 
         client_name = str(body.get("client_name") or "Remote MCP Client").strip() or "Remote MCP Client"
         reg = await run_in_control_executor(
@@ -2560,9 +2556,9 @@ def build_oauth_routes(
         client = await run_in_control_executor(oauth_store.get_client, client_id, executor=control_executor)
         if not client:
             return None, "", "Unknown client_id (register first via POST /oauth/register)."
-        if redirect_uri not in client["redirect_uris"]:
+        if not _validate_redirect_uri(redirect_uri) or redirect_uri not in client["redirect_uris"]:
             return None, "", "redirect_uri does not match registered client."
-        if code_challenge_method != "S256" or not (43 <= len(code_challenge) <= 128):
+        if code_challenge_method != "S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43}", code_challenge):
             return None, "", "PKCE S256 code_challenge is mandatory."
         try:
             norm_resource = _normalize_and_validate_oauth_resource(params.get("resource", ""), base_url)

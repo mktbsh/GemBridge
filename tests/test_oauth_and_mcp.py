@@ -212,8 +212,33 @@ class TestOAuthAndMcp(unittest.TestCase):
         tok_b2 = self.store.refresh(refresh_token=tok_b1["refresh_token"], client_id=self.client_id)
         self.assertIsNotNone(tok_b2)
 
+    def test_pkce_verifier_contract(self) -> None:
+        for length, valid in ((42, False), (43, True), (128, True), (129, False)):
+            with self.subTest(length=length):
+                self._assert_verifier_acceptance("._~-" + "v" * (length - 4), valid)
+        self._assert_verifier_acceptance("v" * 42 + "=", False)
+
+    def _assert_verifier_acceptance(self, verifier: str, valid: bool) -> None:
+        digest = hashlib.sha256(verifier.encode("ascii")).digest()
+        code = self.store.create_code(
+            client_id=self.client_id,
+            redirect_uri=self.cb_uri,
+            code_challenge=base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii"),
+            resource="https://gw.example/mcp",
+            scope="mcp:tools",
+        )
+        result = self.store.exchange_code(
+            code=code, client_id=self.client_id, redirect_uri=self.cb_uri, code_verifier=verifier,
+        )
+        self.assertEqual(result is not None, valid)
+
     def test_validate_redirect_uri(self) -> None:
         for bad in (
+            " https://client.example/cb",
+            "https://client.example/cb ",
+            "https://client.example/cb#",
+            "https://client.example:invalid/cb",
+            "https://[::1/cb",
             "https://good.example@evil.example/cb",
             "https://user:pass@good.example/cb",
             "ms-msdt:/foo",
@@ -233,6 +258,7 @@ class TestOAuthAndMcp(unittest.TestCase):
             "https://claude.ai/api/mcp/auth_callback",
             "http://127.0.0.1:8080/callback",
             "http://localhost:3000/cb",
+            "http://[::1]:3000/cb?flow=native",
             "cursor://anysphere.cursor-retrieval/callback",
         ):
             with self.subTest(good=good):
