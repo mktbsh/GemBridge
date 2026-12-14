@@ -556,6 +556,8 @@ def authorize_capability(
 ) -> tuple[bool, int, str]:
     """Central fail-closed capability gate for all native and bridged MCP tool calls."""
     _ = request
+    if eff_profile not in PROFILE_RANK:
+        return False, 403, "Invalid effective security profile"
     spec = TOOL_REGISTRY.get(name)
     if spec is not None:
         if spec.access == "read":
