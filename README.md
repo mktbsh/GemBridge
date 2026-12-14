@@ -16,6 +16,9 @@ It requires no custom domain, runs with two Python dependencies (`starlette`, `u
 
 ![GemBridge Demo: 6-language /ui, 2-min OAuth pairing code, live permission hot-switch, unified Local + Remote HTTP MCP Hub, and snapshot diff rollback](https://raw.githubusercontent.com/mingzi206-gh/GemBridge/main/assets/demo.gif)
 
+> **Go migration preview:** This fork has a separate [local, read-only MCP server](docs/go-readonly.md).
+> It does not replace the Python remote gateway yet.
+
 ## What it does
 
 - **Native Remote MCP (`/mcp`)**: Streamable HTTP (`2025-11-25`, including `notifications/progress` SSE keepalive streaming when `progressToken` is supplied) with built-in OAuth 2.1 (PKCE S256, Dynamic Client Registration, 2-minute one-time pairing codes, refresh token family revocation) and Bearer auth.
