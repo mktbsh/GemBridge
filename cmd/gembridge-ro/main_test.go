@@ -46,8 +46,14 @@ func TestStdio(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStdioHelper$")
-	cmd.Env = append(os.Environ(), "GEMBRIDGE_TEST_STDIO_ROOT="+root)
+	var cmd *exec.Cmd
+	if binary := os.Getenv("GEMBRIDGE_TEST_BINARY"); binary != "" {
+		t.Log("testing built gembridge-ro over stdio")
+		cmd = exec.CommandContext(ctx, binary, "--workspace", root)
+	} else {
+		cmd = exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStdioHelper$")
+		cmd.Env = append(os.Environ(), "GEMBRIDGE_TEST_STDIO_ROOT="+root)
+	}
 	cmd.Stderr = os.Stderr
 	client := mcp.NewClient(&mcp.Implementation{Name: "gembridge-test", Version: "1"}, nil)
 	session, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd}, nil)
